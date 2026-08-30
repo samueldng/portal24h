@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SUPER_ADMIN // Admin do SaaS
+  ADMIN       // Dono da Loja
+  MANAGER     // Gerente
+  CASHIER     // Caixa
+  WAITER      // Garçom
+}
+
+enum Module {
+  COMERCIO   // Comércio / Supermercado
+  CONSTRUCAO // Material de Construção
+  RESTAURANTE // Restaurante / Bar (Comandas)
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  name      String
+  cnpj      String?
+  modules   Module[] @default([COMERCIO])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users           User[]
+  products        Product[]
+  categories      Category[]
+  orders          Order[]
+  shifts          Shift[]
+  commissionGoals CommissionGoal[]
+}
+
+model User {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(CASHIER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  orders Order[] // Comandas/Pedidos criados/gerenciados por este usuário (ex: Garçom)
+  shifts Shift[] // Turnos em que este usuário operou o caixa
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  products Product[]
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  tenantId    String
+  categoryId  String?
+  name        String
+  barcode     String?  // Para escaneamento via App
+  price       Float
+  stock       Float    // Pode ser fracionado para Materiais de Construção
+  unit        String   @default("UN") // UN, KG, MT, LT
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  category   Category?  @relation(fields: [categoryId], references: [id])
+  orderItems OrderItem[]
+}
+
+enum OrderStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+model Order {
+  id          String      @id @default(uuid())
+  tenantId    String
+  userId      String      // Quem abriu o pedido
+  tableNumber Int?        // Para bares/restaurantes
+  status      OrderStatus @default(OPEN)
+  total       Float       @default(0.0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id])
+  user   User        @relation(fields: [userId], references: [id])
+  items  OrderItem[]
+}
+
+model OrderItem {
+  id        String   @id @default(uuid())
+  orderId   String
+  productId String
+  quantity  Float
+  price     Float    // Preço unitário no momento da venda
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  order   Order   @relation(fields: [orderId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model Shift {
+  id          String   @id @default(uuid())
+  tenantId    String
+  userId      String   // Quem abriu o turno/caixa
+  openingTime DateTime @default(now())
+  closingTime DateTime?
+  openingBal  Float    // Saldo inicial
+  closingBal  Float?   // Saldo final conferido
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+}
+
+model CommissionGoal {
+  id        String   @id @default(uuid())
+  tenantId  String
+  target    Float    // Meta de venda
+  percent   Float    // Porcentagem de comissão ao bater a meta
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
