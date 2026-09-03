@@ -19,6 +19,7 @@ export default async function AdminLayout({
       <AdminNav
         tenantName={tenant?.name ?? "Portal 24h"}
         userName={session!.name}
+        userRole={session!.role}
         modules={tenant?.modules ?? []}
       />
       <main className="flex-1 min-w-0">{children}</main>

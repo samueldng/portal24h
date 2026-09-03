@@ -93,7 +93,12 @@ class _PdvScreenState extends State<PdvScreen> {
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ));
   }
 
   Future<void> _finalizeSale() async {
@@ -126,82 +131,166 @@ class _PdvScreenState extends State<PdvScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (sheetContext, setSheetState) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-                ),
+            return Container(
+              margin: EdgeInsets.only(
+                top: 60,
+                bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+              ),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: SafeArea(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('Cupom Atual', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    ),
-                    Flexible(
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: _cart.length,
-                        itemBuilder: (context, index) {
-                          final item = _cart[index];
-                          return ListTile(
-                            title: Text(item.product.name),
-                            subtitle: Text('${_currency.format(item.product.price)} un'),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.remove_circle_outline),
-                                  onPressed: () {
-                                    _updateQuantity(item, -1);
-                                    setSheetState(() {});
-                                  },
-                                ),
-                                Text('${item.quantity}'),
-                                IconButton(
-                                  icon: const Icon(Icons.add_circle_outline),
-                                  onPressed: () {
-                                    _updateQuantity(item, 1);
-                                    setSheetState(() {});
-                                  },
-                                ),
-                                const SizedBox(width: 8),
-                                Text(_currency.format(item.total)),
-                              ],
-                            ),
-                          );
-                        },
+                    // Grabber
+                    Center(
+                      child: Container(
+                        margin: const EdgeInsets.only(top: 12, bottom: 8),
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(24, 8, 24, 16),
+                      child: Row(
+                        children: [
+                          Icon(Icons.shopping_cart_outlined, color: Color(0xFF0F172A)),
+                          SizedBox(width: 8),
+                          Text(
+                            'Cupom Atual',
+                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Flexible(
+                      child: _cart.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.all(48),
+                              child: Center(
+                                child: Text('O carrinho está vazio.', style: TextStyle(color: Colors.grey)),
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: _cart.length,
+                              separatorBuilder: (_, __) => const Divider(height: 1, indent: 24, endIndent: 24),
+                              itemBuilder: (context, index) {
+                                final item = _cart[index];
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.product.name,
+                                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              '${_currency.format(item.product.price)} / un',
+                                              style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            icon: const Icon(Icons.remove_circle_outline, color: Colors.grey),
+                                            onPressed: () {
+                                              _updateQuantity(item, -1);
+                                              setSheetState(() {});
+                                              setState(() {});
+                                            },
+                                          ),
+                                          Container(
+                                            constraints: const BoxConstraints(minWidth: 32),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              item.quantity.toStringAsFixed(0),
+                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            icon: Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary),
+                                            onPressed: () {
+                                              _updateQuantity(item, 1);
+                                              setSheetState(() {});
+                                              setState(() {});
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(width: 8),
+                                      SizedBox(
+                                        width: 80,
+                                        child: Text(
+                                          _currency.format(item.total),
+                                          textAlign: TextAlign.right,
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                    const Divider(height: 1),
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.05),
+                            blurRadius: 10,
+                            offset: const Offset(0, -5),
+                          ),
+                        ],
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Total', style: TextStyle(fontSize: 16)),
+                              const Text('Total a pagar', style: TextStyle(fontSize: 16, color: Color(0xFF64748B))),
                               Text(
                                 _currency.format(_total),
-                                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.green),
+                                style: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w900,
+                                  color: Theme.of(context).colorScheme.secondary,
+                                ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 20),
                           FilledButton(
                             style: FilledButton.styleFrom(
-                              backgroundColor: Colors.green,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              backgroundColor: Theme.of(context).colorScheme.secondary,
+                              padding: const EdgeInsets.symmetric(vertical: 18),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                             ),
                             onPressed: _cart.isEmpty ? null : _finalizeSale,
-                            child: const Text('Finalizar Venda'),
+                            child: const Text('Finalizar Venda', style: TextStyle(fontSize: 16)),
                           ),
                         ],
                       ),
@@ -227,97 +316,153 @@ class _PdvScreenState extends State<PdvScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: Theme.of(context).colorScheme.background,
       appBar: AppBar(
-        title: const Text('PDV - Portal 24h'),
+        title: const Text('Caixa Livre'),
         actions: [
-          IconButton(icon: const Icon(Icons.logout), onPressed: _logout),
+          IconButton(
+            icon: const Icon(Icons.logout_rounded),
+            tooltip: 'Sair',
+            onPressed: _logout,
+          ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
                 Expanded(
                   child: TextField(
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Buscar produto...',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.search),
                       filled: true,
                       fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(100),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                     onChanged: (value) => setState(() => _query = value),
                   ),
                 ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _scanBarcode,
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
-                  child: const Icon(Icons.qr_code_scanner),
+                const SizedBox(width: 12),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    onPressed: _scanBarcode,
+                    icon: const Icon(Icons.qr_code_scanner, color: Colors.white),
+                  ),
                 ),
               ],
             ),
           ),
           if (_error != null)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(_error!, style: TextStyle(color: Colors.red.shade700)),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(_error!, style: TextStyle(color: Colors.red.shade700)),
+              ),
             ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : RefreshIndicator(
                     onRefresh: _loadProducts,
+                    color: Theme.of(context).colorScheme.primary,
                     child: GridView.builder(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(16),
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
+                        crossAxisCount: 3,
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
-                        childAspectRatio: 1.1,
+                        childAspectRatio: 0.85,
                       ),
                       itemCount: _filtered.length,
                       itemBuilder: (context, index) {
                         final product = _filtered[index];
                         final outOfStock = product.stock <= 0;
-                        return Card(
-                          elevation: 1,
-                          child: InkWell(
-                            onTap: outOfStock ? null : () => _addToCart(product),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    product.name,
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: outOfStock ? Colors.grey : Colors.black87,
-                                    ),
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.03),
+                                blurRadius: 8,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: outOfStock ? null : () => _addToCart(product),
+                              child: Opacity(
+                                opacity: outOfStock ? 0.5 : 1.0,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: Center(
+                                          child: Text(
+                                            product.name,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 3,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF0F172A),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          _currency.format(product.price),
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold,
+                                            color: Theme.of(context).colorScheme.primary,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        outOfStock
+                                            ? 'Esgotado'
+                                            : '${product.stock.toStringAsFixed(0)} ${product.unit}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: outOfStock ? Colors.red : Colors.grey,
+                                          fontWeight: outOfStock ? FontWeight.bold : FontWeight.normal,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    _currency.format(product.price),
-                                    style: TextStyle(
-                                      color: outOfStock ? Colors.grey : Colors.indigo,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    outOfStock
-                                        ? 'Sem estoque'
-                                        : '${product.stock.toStringAsFixed(0)} ${product.unit}',
-                                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -330,8 +475,14 @@ class _PdvScreenState extends State<PdvScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openCart,
-        icon: const Icon(Icons.shopping_cart),
-        label: Text('${_cart.length} · ${_currency.format(_total)}'),
+        elevation: 6,
+        backgroundColor: Theme.of(context).colorScheme.secondary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.shopping_cart_outlined),
+        label: Text(
+          '${_cart.length} · ${_currency.format(_total)}',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
       ),
     );
   }

@@ -100,25 +100,59 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
+  if (!["ADMIN", "SUPER_ADMIN", "MANAGER"].includes(session.role)) {
+    return NextResponse.json({ error: "Sem permissão." }, { status: 403 });
+  }
 
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  const url = new URL(request.url);
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
+  const pageSize = Math.min(
+    100,
+    Math.max(1, Number(url.searchParams.get("pageSize")) || 20)
+  );
 
-  const orders = await prisma.order.findMany({
-    where: {
-      tenantId: session.tenantId,
-      status: "CLOSED",
-      createdAt: { gte: startOfDay },
-    },
-    orderBy: { createdAt: "desc" },
+  const createdAt: { gte?: Date; lte?: Date } = {};
+  if (from) createdAt.gte = new Date(from);
+  if (to) {
+    const end = new Date(to);
+    end.setHours(23, 59, 59, 999);
+    createdAt.lte = end;
+  }
+
+  const where = {
+    tenantId: session.tenantId,
+    status: "CLOSED" as const,
+    ...(from || to ? { createdAt } : {}),
+  };
+
+  const [orders, count, sum] = await Promise.all([
+    prisma.order.findMany({
+      where,
+      include: {
+        items: { include: { product: { select: { name: true } } } },
+        user: { select: { name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.order.count({ where }),
+    prisma.order.aggregate({ where, _sum: { total: true } }),
+  ]);
+
+  return NextResponse.json({
+    orders,
+    total: sum._sum.total ?? 0,
+    count,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(count / pageSize)),
   });
-
-  const totalToday = orders.reduce((sum, order) => sum + order.total, 0);
-
-  return NextResponse.json({ orders, totalToday, count: orders.length });
 }

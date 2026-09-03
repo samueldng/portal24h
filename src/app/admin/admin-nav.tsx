@@ -4,25 +4,36 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { Module } from "@/generated/prisma";
 
+const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN", "MANAGER"];
+
 const links = [
-  { href: "/admin", label: "Visão Geral", modules: null },
-  { href: "/admin/produtos", label: "Produtos", modules: null },
-  { href: "/admin/categorias", label: "Categorias", modules: null },
+  { href: "/admin", label: "Visão Geral", modules: null, roles: null },
+  { href: "/admin/produtos", label: "Produtos", modules: null, roles: null },
+  { href: "/admin/categorias", label: "Categorias", modules: null, roles: null },
   {
     href: "/admin/comandas",
     label: "Comandas",
     modules: ["RESTAURANTE"] as Module[],
+    roles: null,
   },
-  { href: "/admin/configuracoes", label: "Configurações", modules: null },
+  {
+    href: "/admin/vendas",
+    label: "Histórico de Vendas",
+    modules: null,
+    roles: ADMIN_ROLES,
+  },
+  { href: "/admin/configuracoes", label: "Configurações", modules: null, roles: null },
 ];
 
 export function AdminNav({
   tenantName,
   userName,
+  userRole,
   modules,
 }: {
   tenantName: string;
   userName: string;
+  userRole: string;
   modules: Module[];
 }) {
   const pathname = usePathname();
@@ -36,7 +47,8 @@ export function AdminNav({
 
   const visibleLinks = links.filter(
     (link) =>
-      !link.modules || link.modules.some((m) => modules.includes(m))
+      (!link.modules || link.modules.some((m) => modules.includes(m))) &&
+      (!link.roles || link.roles.includes(userRole))
   );
 
   return (
